@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ullswater Pro | High-Precision QR System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        :root { --primary: #1a1a1a; --cash-accent: #008f39; --check-accent: #0056b3; --current: #008f39; }
+        body { font-family: -apple-system, sans-serif; background: #dfe4ea; margin: 0; padding: 15px; }
+        
+        .container { 
+            width: 100%; max-width: 800px; background: white; margin: 0 auto; 
+            padding: 25px; box-sizing: border-box; border: 3px solid #000;
+        }
+
+        .no-print { background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: flex; gap: 10px; justify-content: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .v-select { padding: 12px; border: 2px solid var(--primary); font-weight: 900; border-radius: 6px; cursor: pointer; }
+
+        .header { display: flex; flex-wrap: wrap; justify-content: space-between; border-bottom: 6px solid var(--primary); padding-bottom: 10px; margin-bottom: 20px; }
+        .brand h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -1px; }
+        .brand p { margin: 3px 0; font-size: 11px; font-weight: 600; color: #444; }
+        
+        .cv-meta { text-align: right; }
+        .cv-title { font-size: 26px; font-weight: 900; color: var(--current); margin: 0; }
+        .cv-number { background: #000; color: #fff; padding: 4px 12px; font-size: 15px; font-weight: 700; display: inline-block; margin-top: 5px; }
+
+        .row { border-bottom: 1.5px solid #000; padding: 10px 0; display: flex; flex-direction: column; }
+        .label { font-size: 10px; font-weight: 900; text-transform: uppercase; color: #000; margin-bottom: 4px; }
+        
+        textarea, input { 
+            border: none; outline: none; font-size: 17px; width: 100%; 
+            background: transparent; text-transform: uppercase; font-weight: 700; color: #111;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; border: 2px solid #000; }
+        th { background: #000; color: #fff; padding: 10px; font-size: 11px; text-align: left; text-transform: uppercase; }
+        td { border: 1.5px solid #000; padding: 12px; vertical-align: top; }
+
+        .amount-wrap { display: flex; border: 4px solid var(--current); margin-top: 20px; min-height: 60px; }
+        .words { flex: 2; padding: 12px; font-size: 12px; font-weight: 800; background: #fcfcfc; border-right: 2px solid var(--current); display: flex; align-items: center; }
+        .num { flex: 1; padding: 12px; font-size: 22px; font-weight: 900; color: var(--current); text-align: center; display: flex; align-items: center; justify-content: center; }
+
+        .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; gap: 20px; }
+        .sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; flex-grow: 1; }
+        .sig-box { text-align: center; }
+        .sig-line { border-top: 2px solid #000; padding-top: 8px; font-size: 11px; font-weight: 900; }
+        
+        /* Fixed size for QR to ensure scan clarity */
+        #qrcode { 
+            padding: 8px; border: 1px solid #ccc; background: #fff; 
+            min-width: 128px; min-height: 128px; 
+        }
+
+        .action-btns { position: fixed; bottom: 25px; right: 25px; display: flex; flex-direction: column; gap: 12px; z-index: 1000; }
+        .btn { width: 65px; height: 65px; border-radius: 50%; border: none; color: white; font-weight: 900; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.4); font-size: 11px; }
+        .btn-print { background: #008f39; }
+        .btn-reset { background: #d63031; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print, .action-btns { display: none !important; }
+            .container { border: 2px solid #000; width: 100%; max-width: 100%; padding: 15px; box-shadow: none; }
+            textarea { height: auto !important; }
+        }
+
+        @media (min-width: 600px) {
+            .row { flex-direction: row; align-items: flex-start; }
+            .label { width: 130px; margin-bottom: 0; padding-top: 4px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <select class="v-select" id="typeSelector" onchange="toggleVoucher()">
+        <option value="CASH">CASH VOUCHER</option>
+        <option value="CHECK">CHECK VOUCHER</option>
+    </select>
+</div>
+
+<div class="container" id="voucher">
+    <div class="header">
+        <div class="brand">
+            <h1 id="coName" contenteditable="true" onblur="saveH()">ULLSWATER CORPORATION</h1>
+            <p id="coAddr" contenteditable="true" onblur="saveH()">Cebu City | Surigao del Norte | Dinagat Islands</p>
+        </div>
+        <div class="cv-meta">
+            <p class="cv-title" id="vTitle">CASH VOUCHER</p>
+            <div class="cv-number" id="vID">CV-2026-0001</div>
+        </div>
+    </div>
+
+    <div class="row"><span class="label">Payee:</span><textarea id="payee" rows="1" oninput="res(this)"></textarea></div>
+    <div class="row"><span class="label">Particulars:</span><textarea id="particulars" rows="1" oninput="res(this)"></textarea></div>
+    
+    <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+        <div class="row" style="flex: 1;"><span class="label">Date:</span><input type="date" id="vDate" oninput="sync()"></div>
+        <div class="row" style="flex: 1;"><span class="label" id="refLabel">Ref #:</span><input type="text" id="ref" oninput="sync()"></div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th width="70%">Account / Description</th>
+                <th width="30%">Amount (PHP)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><textarea id="account" rows="2" placeholder="ENTRY CATEGORY..." oninput="res(this)"></textarea></td>
+                <td><input type="number" id="amount" style="text-align: right; font-size: 20px;" placeholder="0.00" oninput="calc()"></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="amount-wrap">
+        <div class="words" id="words">Zero Pesos Only</div>
+        <div class="num" id="dispAmt">₱ 0.00</div>
+    </div>
+
+    <div class="footer">
+        <div class="sigs">
+            <div class="sig-box"><div class="sig-line">PREPARED BY</div></div>
+            <div class="sig-box"><div class="sig-line">APPROVED BY</div></div>
+            <div class="sig-box"><div class="sig-line">RECEIVED BY</div></div>
+        </div>
+        <div id="qrcode"></div>
+    </div>
+</div>
+
+<div class="action-btns no-print">
+    <button class="btn btn-print" onclick="finalize()">PRINT</button>
+    <button class="btn btn-reset" onclick="resetC()">RESET</button>
+</div>
+
+<script>
+    // 1. SCANNABLE QR LOGIC (Captures ALL Details)
+    function updateQR() {
+        const type = document.getElementById('typeSelector').value;
+        const id = document.getElementById('vID').innerText;
+        const date = document.getElementById('vDate').value;
+        const payee = document.getElementById('payee').value.substring(0, 30); // Limit to keep QR scannable
+        const amount = document.getElementById('amount').value || "0.00";
+        const particulars = document.getElementById('particulars').value.substring(0, 50);
+
+        // This structured string ensures every scanner shows the data clearly
+        const qrString = `TYPE:${type}\nID:${id}\nDATE:${date}\nTO:${payee}\nPHP:${amount}\nFOR:${particulars}`;
+
+        const qrTarget = document.getElementById("qrcode");
+        qrTarget.innerHTML = "";
+        new QRCode(qrTarget, {
+            text: qrString,
+            width: 128,
+            height: 128,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H // Highest error correction for mobile
+        });
+    }
+
+    function res(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; sync(); }
+
+    function toggleVoucher() {
+        const type = document.getElementById('typeSelector').value;
+        document.getElementById('vTitle').innerText = type + ' VOUCHER';
+        document.getElementById('refLabel').innerText = type === 'CASH' ? 'Ref #:' : 'Check/Bank #:';
+        document.documentElement.style.setProperty('--current', type === 'CASH' ? 'var(--cash-accent)' : 'var(--check-accent)');
+        sync();
+    }
+
+    function calc() {
+        let val = parseFloat(document.getElementById('amount').value) || 0;
+        document.getElementById('dispAmt').innerText = "₱ " + val.toLocaleString('en-PH', {minimumFractionDigits: 2});
+        document.getElementById('words').innerText = toWords(val);
+        sync();
+    }
+
+    function toWords(num) {
+        if (num === 0) return 'Zero Pesos Only';
+        const a = ['','One ','Two ','Three ','Four ','Five ','Six ','Seven ','Eight ','Nine ','Ten ','Eleven ','Twelve ','Thirteen ','Fourteen ','Fifteen ','Sixteen ','Seventeen ','Eighteen ','Nineteen '];
+        const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+        const g = (n) => {
+            let s = '';
+            if (n >= 100) { s += a[Math.floor(n/100)] + 'Hundred '; n %= 100; }
+            if (n >= 20) { s += b[Math.floor(n/10)] + ' ' + a[n%10]; } else { s += a[n]; }
+            return s;
+        };
+        let r = '', p = [{l:'Trillion ',v:Math.floor(num/1e12)},{l:'Billion ',v:Math.floor((num%1e12)/1e9)},{l:'Million ',v:Math.floor((num%1e9)/1e6)},{l:'Thousand ',v:Math.floor((num%1e6)/1e3)},{l:'',v:Math.floor(num%1e3)}];
+        p.forEach(x => { if(x.v > 0) r += g(x.v) + x.l; });
+        let c = Math.round((num % 1) * 100);
+        return r.trim() + (c > 0 ? ` and ${c}/100` : "") + " Pesos Only";
+    }
+
+    function sync() {
+        const d = {};
+        document.querySelectorAll('input, textarea').forEach(i => d[i.id] = i.value);
+        d.type = document.getElementById('typeSelector').value;
+        localStorage.setItem('ullswater_draft', JSON.stringify(d));
+        updateQR();
+    }
+
+    function finalize() {
+        if(!document.getElementById('payee').value) return alert("Enter Payee!");
+        window.print();
+        localStorage.setItem('ullswater_count', parseInt(localStorage.getItem('ullswater_count') || 1) + 1);
+        setTimeout(() => location.reload(), 2000);
+    }
+
+    function saveH() {
+        localStorage.setItem('ullswater_h', JSON.stringify({
+            n: document.getElementById('coName').innerHTML,
+            a: document.getElementById('coAddr').innerHTML
+        }));
+    }
+
+    function resetC() { if(confirm("Reset ID?")) { localStorage.setItem('ullswater_count', 1); location.reload(); } }
+
+    window.onload = () => {
+        const h = JSON.parse(localStorage.getItem('ullswater_h') || '{}');
+        if(h.n) document.getElementById('coName').innerHTML = h.n;
+        if(h.a) document.getElementById('coAddr').innerHTML = h.a;
+
+        let c = localStorage.getItem('ullswater_count') || 1;
+        document.getElementById('vID').innerText = "CV-2026-" + c.toString().padStart(4, '0');
+        document.getElementById('vDate').valueAsDate = new Date();
+
+        const d = JSON.parse(localStorage.getItem('ullswater_draft') || '{}');
+        if(d.type) { document.getElementById('typeSelector').value = d.type; toggleVoucher(); }
+        for(let key in d) {
+            const el = document.getElementById(key);
+            if(el && key !== 'typeSelector') { el.value = d[key]; if(el.tagName === 'TEXTAREA') res(el); }
+        }
+        calc();
+    };
+</script>
+</body>
+</html>
